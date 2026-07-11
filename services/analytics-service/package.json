@@ -1,0 +1,11 @@
+{
+  "name": "analytics-service",
+  "version": "1.0.0",
+  "description": "Cloud: consumes telemetry batches, stores to InfluxDB, bridges to ThingsBoard, raises critical alerts",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common",
+    "@influxdata/influxdb-client": "^1.35.0"
+  }
+}

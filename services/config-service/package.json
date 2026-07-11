@@ -1,0 +1,11 @@
+{
+  "name": "config-service",
+  "version": "1.0.0",
+  "description": "Cloud: manages thresholds/feeding config and pushes updates down to the Fog layer",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common",
+    "express": "^4.19.2"
+  }
+}

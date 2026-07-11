@@ -1,0 +1,10 @@
+{
+  "name": "aeration-control",
+  "version": "1.0.0",
+  "description": "Fog: turns aerators ON/OFF based on dissolved oxygen with hysteresis; runs locally even offline",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common"
+  }
+}

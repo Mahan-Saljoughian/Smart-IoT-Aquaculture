@@ -1,0 +1,12 @@
+{
+  "name": "alert-service",
+  "version": "1.0.0",
+  "description": "Cloud: consumes critical alerts and emails notifications to the farm manager via SMTP",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common",
+    "express": "^4.19.2",
+    "nodemailer": "^6.9.14"
+  }
+}

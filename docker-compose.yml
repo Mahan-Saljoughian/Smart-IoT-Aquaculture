@@ -1,0 +1,238 @@
+# ════════════════════════════════════════════════════════════════════
+# Smart IoT Aquaculture Monitoring & Control System
+# 3-layer architecture: IoT (Node-RED) -> Fog -> Cloud
+# ════════════════════════════════════════════════════════════════════
+name: aqua
+
+x-node-build: &node-build
+  context: ./services
+  dockerfile: Dockerfile
+
+networks:
+  aqua-net:
+    driver: bridge
+
+volumes:
+  fog-rabbitmq-data:
+  cloud-rabbitmq-data:
+  app-postgres-data:
+  influxdb-data:
+  thingsboard-data:
+  thingsboard-logs:
+  node-red-data:
+
+services:
+  # ─────────────────────────── FOG INFRASTRUCTURE ───────────────────────────
+  fog-rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: fog-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    volumes:
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - fog-rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # management UI
+      - "1883:1883"     # MQTT (Node-RED publishes here)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks: [aqua-net]
+
+  # ─────────────────────────── CLOUD INFRASTRUCTURE ─────────────────────────
+  cloud-rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: cloud-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    volumes:
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - cloud-rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "5673:5672"     # AMQP  (host 5673 -> container 5672)
+      - "15673:15672"   # management UI
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks: [aqua-net]
+
+  app-postgres:
+    image: postgres:16-alpine
+    hostname: app-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${APP_DB}
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - app-postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${APP_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [aqua-net]
+
+  influxdb:
+    image: influxdb:2.7
+    hostname: influxdb
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_ADMIN_USER}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_ADMIN_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN}
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+    ports:
+      - "8086:8086"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8086/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [aqua-net]
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    hostname: mailhog
+    ports:
+      - "8025:8025"   # web inbox UI
+      - "1025:1025"   # SMTP (alert-service sends real emails here)
+    networks: [aqua-net]
+
+  thingsboard:
+    image: thingsboard/tb-postgres:3.7.0
+    hostname: thingsboard
+    environment:
+      TB_QUEUE_TYPE: in-memory
+    volumes:
+      - thingsboard-data:/data
+      - thingsboard-logs:/var/log/thingsboard
+    ports:
+      - "8080:9090"     # web UI (host 8080 -> container 9090)
+      - "8883:1883"     # ThingsBoard MQTT (host 8883 to avoid clash with fog broker's 1883)
+    networks: [aqua-net]
+
+  # ─────────────────────────── IoT LAYER ───────────────────────────
+  node-red:
+    build: ./node-red
+    hostname: node-red
+    env_file: [.env]
+    volumes:
+      - node-red-data:/data
+    ports:
+      - "1880:1880"
+    depends_on:
+      fog-rabbitmq:
+        condition: service_healthy
+    networks: [aqua-net]
+
+  # ─────────────────────────── FOG MICROSERVICES ───────────────────────────
+  sensor-ingestion:
+    build: { <<: *node-build, args: { SERVICE: sensor-ingestion } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      fog-rabbitmq: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  aeration-control:
+    build: { <<: *node-build, args: { SERVICE: aeration-control } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      fog-rabbitmq: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  automated-feeding:
+    build: { <<: *node-build, args: { SERVICE: automated-feeding } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      fog-rabbitmq: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  config-sync:
+    build: { <<: *node-build, args: { SERVICE: config-sync } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      fog-rabbitmq: { condition: service_healthy }
+      cloud-rabbitmq: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  # ─────────────────────────── CLOUD MICROSERVICES ─────────────────────────
+  analytics-service:
+    build: { <<: *node-build, args: { SERVICE: analytics-service } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      cloud-rabbitmq: { condition: service_healthy }
+      influxdb: { condition: service_healthy }
+      thingsboard: { condition: service_started }
+    networks: [aqua-net]
+
+  auth-service:
+    build: { <<: *node-build, args: { SERVICE: auth-service } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  config-service:
+    build: { <<: *node-build, args: { SERVICE: config-service } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      cloud-rabbitmq: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  dashboard-service:
+    build: { <<: *node-build, args: { SERVICE: dashboard-service } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      influxdb: { condition: service_healthy }
+      app-postgres: { condition: service_healthy }
+    networks: [aqua-net]
+
+  alert-service:
+    build: { <<: *node-build, args: { SERVICE: alert-service } }
+    env_file: [.env]
+    restart: unless-stopped
+    depends_on:
+      cloud-rabbitmq: { condition: service_healthy }
+      mailhog: { condition: service_started }
+    networks: [aqua-net]
+
+  api-gateway:
+    build: { <<: *node-build, args: { SERVICE: api-gateway } }
+    env_file: [.env]
+    restart: unless-stopped
+    ports:
+      - "${API_GATEWAY_PORT}:3000"
+    depends_on:
+      - auth-service
+      - config-service
+      - dashboard-service
+      - alert-service
+    networks: [aqua-net]

@@ -1,0 +1,10 @@
+{
+  "name": "config-sync",
+  "version": "1.0.0",
+  "description": "Fog<->Cloud bridge: batches telemetry to Cloud (buffering when offline) and applies Cloud config to the Fog gateway",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common"
+  }
+}

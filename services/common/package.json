@@ -1,0 +1,11 @@
+{
+  "name": "@aqua/common",
+  "version": "1.0.0",
+  "description": "Shared utilities for the aquaculture microservices (AMQP, Postgres, logging)",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "amqplib": "^0.10.4",
+    "pg": "^8.12.0"
+  }
+}

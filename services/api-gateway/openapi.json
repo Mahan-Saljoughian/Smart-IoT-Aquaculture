@@ -1,0 +1,142 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Smart Aquaculture — Cloud API",
+    "version": "1.0.0",
+    "description": "API gateway for the IoT + Fog + Cloud aquaculture monitoring & control system. Log in via /api/auth/login to obtain a JWT, then use it as a Bearer token on the protected endpoints."
+  },
+  "servers": [{ "url": "/", "description": "API gateway" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    }
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Log in and receive a JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": { "type": "string", "example": "manager" },
+                  "password": { "type": "string", "example": "manager123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": { "type": "string" },
+                    "role": { "type": "string", "example": "manager" },
+                    "name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid credentials" }
+        }
+      }
+    },
+    "/api/auth/verify": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Verify a JWT and return its claims",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Valid token" }, "401": { "description": "Invalid token" } }
+      }
+    },
+    "/api/config/thresholds/{farmId}": {
+      "get": {
+        "tags": ["Config"],
+        "summary": "Get current thresholds for a farm",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "farmId", "in": "path", "required": true, "schema": { "type": "string", "example": "farm_1" } }
+        ],
+        "responses": { "200": { "description": "Thresholds" }, "404": { "description": "Farm not found" } }
+      },
+      "put": {
+        "tags": ["Config"],
+        "summary": "Update thresholds and push the new config down to the Fog layer",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "farmId", "in": "path", "required": true, "schema": { "type": "string", "example": "farm_1" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "min_do": { "type": "number", "example": 6.0 },
+                  "do_safe": { "type": "number", "example": 6.5 },
+                  "max_ph": { "type": "number", "example": 8.5 },
+                  "feed_temp_min": { "type": "number", "example": 15 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Updated and pushed" }, "400": { "description": "Validation error" } }
+      }
+    },
+    "/api/dashboard/status": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Live farm status: per-pond reading, aerator state, and health",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Live status" } }
+      }
+    },
+    "/api/dashboard/overview": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Latest reading per pond (from InfluxDB)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Overview" } }
+      }
+    },
+    "/api/dashboard/ponds/{pond}/telemetry": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Historical time series for a pond",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "pond", "in": "path", "required": true, "schema": { "type": "string", "example": "P-01" } },
+          { "name": "range", "in": "query", "required": false, "schema": { "type": "string", "example": "6h" } }
+        ],
+        "responses": { "200": { "description": "Time series" } }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "Recent critical-alert notifications (real email via MailHog)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Notification history, newest first" } }
+      }
+    },
+    "/api/health/services": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health of the HTTP microservices",
+        "responses": { "200": { "description": "Per-service up/down map" } }
+      }
+    }
+  }
+}

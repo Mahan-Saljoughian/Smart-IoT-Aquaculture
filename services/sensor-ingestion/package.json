@@ -1,0 +1,10 @@
+{
+  "name": "sensor-ingestion",
+  "version": "1.0.0",
+  "description": "Fog: reads raw sensor telemetry, validates/normalizes, persists latest reading, republishes clean telemetry",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common"
+  }
+}

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aquaculture Control Panel</title>
+  <style>
+    :root {
+      --bg: #0e1726; --panel: #16233a; --panel2: #1d2f4d; --line: #2a3f63;
+      --text: #e8eef7; --muted: #93a4c0; --accent: #22d3ee; --accent2: #2dd4bf;
+      --ok: #34d399; --warn: #fbbf24; --crit: #f87171; --stale: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, #16304f 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; }
+    a { color: var(--accent); }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 20px; }
+    header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    header h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+    header .sub { color: var(--muted); font-size: 13px; }
+    .spacer { flex: 1; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px;
+      border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--stale); }
+    .dot.up { background: var(--ok); } .dot.down { background: var(--crit); }
+    .btn { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+    .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #06202b; border: none; font-weight: 600; }
+    .btn:hover { filter: brightness(1.08); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .card.pond { border-left: 5px solid var(--stale); }
+    .card.pond.ok { border-left-color: var(--ok); }
+    .card.pond.warn { border-left-color: var(--warn); }
+    .card.pond.critical { border-left-color: var(--crit); }
+    .card.pond.stale { border-left-color: var(--stale); }
+    .pond-head { display: flex; align-items: center; justify-content: space-between; }
+    .pond-head h3 { margin: 0; font-size: 16px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600; }
+    .badge.ON { background: rgba(52,211,153,.16); color: var(--ok); }
+    .badge.OFF { background: rgba(148,163,184,.16); color: var(--stale); }
+    .badge.FEEDING { background: rgba(52,211,153,.16); color: var(--ok); }
+    .badge.SKIPPED { background: rgba(251,191,36,.16); color: var(--warn); }
+    .badge.IDLE { background: rgba(148,163,184,.16); color: var(--stale); }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 12px 0 6px; }
+    .metric { background: var(--panel2); border-radius: 10px; padding: 8px 10px; text-align: center; }
+    .metric .v { font-size: 20px; font-weight: 700; }
+    .metric .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+    .issues { font-size: 12px; color: var(--crit); min-height: 16px; margin-top: 6px; }
+    .age { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .panel-title { font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 24px 0 10px; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: end; }
+    .ctl label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .ctl .row { display: flex; align-items: center; gap: 10px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); }
+    .val { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .login { max-width: 360px; margin: 12vh auto; }
+    .login input { width: 100%; padding: 10px 12px; margin: 6px 0 14px; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 15px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px;
+      opacity: 0; transition: opacity .2s; font-size: 14px; }
+    .toast.show { opacity: 1; }
+    svg .axis { stroke: var(--line); } svg text { fill: var(--muted); font-size: 10px; }
+    .hidden { display: none !important; }
+    .notif-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-sev { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+    .notif-sev.CRITICAL { background: rgba(248,113,113,.16); color: var(--crit); }
+    .notif-sev.HIGH { background: rgba(251,191,36,.16); color: var(--warn); }
+    .notif-body { flex: 1; }
+    .notif-msg { font-size: 13px; }
+    .notif-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .notif-chan { font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--muted); margin-right: 4px; }
+    .notif-chan.ok { color: var(--ok); }
+  </style>
+</head>
+<body>
+  <!-- LOGIN -->
+  <div id="loginView" class="wrap">
+    <div class="card login">
+      <h1 style="margin:0 0 4px">🐟 Aquaculture Control Panel</h1>
+      <div class="sub" style="color:var(--muted);font-size:13px;margin-bottom:16px">Smart IoT · Fog · Cloud</div>
+      <label class="hint" style="margin:0">Username</label>
+      <input id="username" value="manager" autocomplete="username" />
+      <label class="hint" style="margin:0">Password</label>
+      <input id="password" type="password" value="manager123" autocomplete="current-password" />
+      <button class="btn primary" style="width:100%" onclick="login()">Sign in</button>
+      <div id="loginErr" class="issues"></div>
+      <div class="hint">Demo users — <b>manager</b>/manager123 · <b>admin</b>/admin123 · <b>worker</b>/worker123</div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashView" class="wrap hidden">
+    <header>
+      <div>
+        <h1>🐟 Aquaculture Control Panel</h1>
+        <div class="sub">Farm <b id="farmId">—</b> · config <b id="cfgVer">—</b> · signed in as <b id="who">—</b></div>
+      </div>
+      <div class="spacer"></div>
+      <span class="pill"><span class="dot" id="d-api"></span> gateway</span>
+      <span class="pill"><span class="dot" id="d-auth"></span> auth</span>
+      <span class="pill"><span class="dot" id="d-config"></span> config</span>
+      <span class="pill"><span class="dot" id="d-dashboard"></span> dashboard</span>
+      <span class="pill"><span class="dot" id="d-alert"></span> alerts</span>
+      <a class="btn" href="/api-docs" target="_blank">API docs</a>
+      <a class="btn" href="http://localhost:8025" target="_blank">📧 Email inbox</a>
+      <button class="btn" onclick="logout()">Logout</button>
+    </header>
+
+    <div class="panel-title">Pond status <span id="liveTag" class="sub" style="text-transform:none">· live</span></div>
+    <div id="ponds" class="grid"></div>
+
+    <div class="panel-title">Notifications <span class="sub" style="text-transform:none">· real email via MailHog</span></div>
+    <div class="card">
+      <div id="notifications" class="sub" style="font-size:13px">No notifications yet.</div>
+    </div>
+
+    <div class="panel-title">Dissolved oxygen — last hour</div>
+    <div class="card">
+      <div class="row" style="display:flex;gap:8px;margin-bottom:8px" id="chartTabs"></div>
+      <div id="chart"></div>
+    </div>
+
+    <div class="panel-title">Thresholds — change and push to the Fog layer</div>
+    <div class="card">
+      <div class="controls">
+        <div class="ctl">
+          <label>Min DO — aerator turns ON below (mg/L)</label>
+          <div class="row"><input type="range" id="min_do" min="2" max="8" step="0.1" oninput="sync('min_do')" /><span class="val" id="min_do_v">–</span></div>
+        </div>
+        <div class="ctl">
+          <label>DO safe — aerator turns OFF above (mg/L)</label>
+          <div class="row"><input type="range" id="do_safe" min="3" max="10" step="0.1" oninput="sync('do_safe')" /><span class="val" id="do_safe_v">–</span></div>
+        </div>
+        <div class="ctl">
+          <label>Max pH — alert above</label>
+          <div class="row"><input type="range" id="max_ph" min="6" max="10" step="0.1" oninput="sync('max_ph')" /><span class="val" id="max_ph_v">–</span></div>
+        </div>
+        <div class="ctl">
+          <label>Feed temp min (°C)</label>
+          <div class="row"><input type="range" id="feed_temp_min" min="5" max="25" step="1" oninput="sync('feed_temp_min')" /><span class="val" id="feed_temp_min_v">–</span></div>
+        </div>
+        <div class="ctl"><button class="btn primary" onclick="applyThresholds()">Apply &amp; push to Fog</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let token = sessionStorage.getItem('tok') || null;
+    let chartPond = null;
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
+      if (token) headers.authorization = 'Bearer ' + token;
+      const r = await fetch(path, Object.assign({}, opts, { headers }));
+      if (r.status === 401) { logout(); throw new Error('unauthorized'); }
+      return r;
+    }
+
+    async function login() {
+      $('loginErr').textContent = '';
+      try {
+        const r = await fetch('/api/auth/login', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: $('username').value, password: $('password').value }),
+        });
+        if (!r.ok) { $('loginErr').textContent = 'Invalid credentials'; return; }
+        const j = await r.json();
+        token = j.token; sessionStorage.setItem('tok', token);
+        $('who').textContent = (j.name || j.role);
+        showDash();
+      } catch (e) { $('loginErr').textContent = 'Login failed: ' + e.message; }
+    }
+
+    function logout() { token = null; sessionStorage.removeItem('tok'); $('dashView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
+
+    function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+
+    function sync(id) { $(id + '_v').textContent = Number($(id).value).toFixed(id === 'feed_temp_min' ? 0 : 1); }
+
+    let thresholdsTouched = false;
+    ['min_do','do_safe','max_ph','feed_temp_min'].forEach(id =>
+      document.addEventListener('input', e => { if (e.target && e.target.id === id) thresholdsTouched = true; }));
+
+    function fillThresholds(t) {
+      if (thresholdsTouched) return; // don't fight the user while they drag
+      for (const k of ['min_do','do_safe','max_ph','feed_temp_min']) { $(k).value = t[k]; sync(k); }
+    }
+
+    async function applyThresholds() {
+      const body = {
+        min_do: +$('min_do').value, do_safe: +$('do_safe').value,
+        max_ph: +$('max_ph').value, feed_temp_min: +$('feed_temp_min').value,
+      };
+      const r = await api('/api/config/thresholds/' + FARM, { method: 'PUT', body: JSON.stringify(body) });
+      if (r.ok) { thresholdsTouched = false; toast('Config pushed to Fog layer ✓'); refresh(); }
+      else toast('Update failed (need manager/owner role?)');
+    }
+
+    let FARM = 'farm_1';
+
+    function healthLabel(h) { return { ok: 'Healthy', warn: 'Warning', critical: 'CRITICAL', stale: 'No data' }[h] || h; }
+
+    function feederNote(p) {
+      if (p.feeder === 'FEEDING') return ` · fed ${p.feeder_amount_g ?? ''}g`;
+      if (p.feeder === 'SKIPPED') return ` · feeding skipped (${p.feeder_reason === 'TEMP_LOW' ? 'water too cold' : p.feeder_reason || ''})`;
+      return '';
+    }
+
+    function renderPonds(s) {
+      FARM = s.farm_id; $('farmId').textContent = s.farm_id; $('cfgVer').textContent = s.config_version;
+      fillThresholds(s.thresholds);
+      const wrap = $('ponds'); wrap.innerHTML = '';
+      if (!chartPond && s.ponds[0]) chartPond = s.ponds[0].pond_id;
+      const tabs = $('chartTabs'); tabs.innerHTML = '';
+      s.ponds.forEach(p => {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = p.pond_id;
+        if (p.pond_id === chartPond) b.classList.add('primary');
+        b.onclick = () => { chartPond = p.pond_id; drawChart(); renderPondsCached(); };
+        tabs.appendChild(b);
+        const c = document.createElement('div'); c.className = 'card pond ' + p.health;
+        c.innerHTML = `
+          <div class="pond-head"><h3>${p.pond_id}</h3>
+            <div class="badges">
+              <span class="badge ${p.aerator}">Aerator ${p.aerator}</span>
+              <span class="badge ${p.feeder}">Feeder ${p.feeder}</span>
+            </div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="v">${p.do_mg_l?.toFixed(1) ?? '–'}</div><div class="k">DO mg/L</div></div>
+            <div class="metric"><div class="v">${p.temp_c?.toFixed(1) ?? '–'}</div><div class="k">Temp °C</div></div>
+            <div class="metric"><div class="v">${p.ph?.toFixed(1) ?? '–'}</div><div class="k">pH</div></div>
+          </div>
+          <div class="issues">${p.issues && p.issues.length ? p.issues.join(' · ') : ''}</div>
+          <div class="age">${healthLabel(p.health)}${p.age_sec != null ? ' · ' + p.age_sec + 's ago' : ''}${feederNote(p)}</div>`;
+        wrap.appendChild(c);
+      });
+    }
+    let lastStatus = null;
+    function renderPondsCached() { if (lastStatus) renderPonds(lastStatus); }
+
+    async function refresh() {
+      try {
+        const r = await api('/api/dashboard/status'); const s = await r.json();
+        lastStatus = s; renderPonds(s);
+      } catch (e) { /* handled by api() */ }
+      try {
+        const h = await (await fetch('/api/health/services')).json();
+        for (const [name, st] of Object.entries(h.services)) {
+          const el = $('d-' + name.replace('-service', '').replace('api-gateway', 'api'));
+          if (el) el.className = 'dot ' + (st === 'up' ? 'up' : 'down');
+        }
+      } catch {}
+      await refreshNotifications();
+    }
+
+    let seenNotifCount = null;
+    async function refreshNotifications() {
+      let list = [];
+      try {
+        const r = await api('/api/notifications');
+        const j = await r.json();
+        list = j.notifications || [];
+      } catch { return; }
+
+      // New notifications arrived since last poll -> toast the newest one.
+      if (seenNotifCount !== null && list.length > seenNotifCount) {
+        const n = list[0];
+        toast(`🚨 ${n.severity}: ${n.message}`);
+      }
+      seenNotifCount = list.length;
+
+      const wrap = $('notifications');
+      if (!list.length) { wrap.textContent = 'No notifications yet.'; return; }
+      wrap.innerHTML = list.slice(0, 15).map(n => {
+        const chans = (n.notified || []).map(c =>
+          `<span class="notif-chan ${c.ok ? 'ok' : ''}">✉️ email ${c.ok ? '✓' : '✗'}</span>`
+        ).join('');
+        const when = n.received_at ? new Date(n.received_at).toLocaleTimeString() : '';
+        return `<div class="notif-item">
+          <span class="notif-sev ${n.severity}">${n.severity}</span>
+          <div class="notif-body">
+            <div class="notif-msg">${n.message}</div>
+            <div class="notif-meta">${when} ${chans}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function drawChart() {
+      if (!chartPond) return;
+      let series = [];
+      try {
+        const r = await api('/api/dashboard/ponds/' + chartPond + '/telemetry?range=1h');
+        const j = await r.json(); series = (j.series && j.series.do_mg_l) || [];
+      } catch { return; }
+      const W = 1080, H = 200, pad = 30;
+      const el = $('chart');
+      if (series.length < 2) { el.innerHTML = '<div class="sub" style="padding:20px;color:var(--muted)">Collecting data… (chart fills in after a minute)</div>'; return; }
+      const xs = series.map((_, i) => i), ys = series.map(p => p.value);
+      const minY = Math.min(...ys) - 0.3, maxY = Math.max(...ys) + 0.3;
+      const x = i => pad + (i / (series.length - 1)) * (W - 2 * pad);
+      const y = v => H - pad - ((v - minY) / (maxY - minY || 1)) * (H - 2 * pad);
+      const d = series.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.value).toFixed(1)).join(' ');
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        <line class="axis" x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}"/>
+        <line class="axis" x1="${pad}" y1="${pad}" x2="${pad}" y2="${H-pad}"/>
+        <text x="4" y="${y(maxY)+4}">${maxY.toFixed(1)}</text>
+        <text x="4" y="${y(minY)+4}">${minY.toFixed(1)}</text>
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      </svg>`;
+    }
+
+    function showDash() {
+      $('loginView').classList.add('hidden'); $('dashView').classList.remove('hidden');
+      refresh(); drawChart();
+      clearInterval(window._t1); clearInterval(window._t2);
+      window._t1 = setInterval(refresh, 3000);
+      window._t2 = setInterval(drawChart, 15000);
+    }
+
+    // auto-enter if a token is already stored
+    if (token) showDash();
+    document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('loginView').classList.contains('hidden')) login(); });
+  </script>
+</body>
+</html>

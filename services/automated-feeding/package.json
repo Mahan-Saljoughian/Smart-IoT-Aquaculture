@@ -1,0 +1,10 @@
+{
+  "name": "automated-feeding",
+  "version": "1.0.0",
+  "description": "Fog: feeds each pond on schedule, but skips feeding when water temperature is too low",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "@aqua/common": "file:../common"
+  }
+}
