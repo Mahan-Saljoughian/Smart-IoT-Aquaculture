@@ -4,9 +4,7 @@
  * Alert & Notification Service (Cloud layer)
  * ------------------------------------------
  * Consumes critical events (cloud/system/alerts/critical) and emails the
- * farm manager: REAL SMTP send to MailHog (a local mail-catcher). Nothing
- * leaves the machine, but the message is a genuine email you can open at
- * http://localhost:8025.
+ * farm manager: REAL SMTP send to MailHog (a local mail-catcher)
  * Also exposes a small HTTP API so the dashboard can show a notification
  * history / toast instead of only logging to the console:
  *   GET /health

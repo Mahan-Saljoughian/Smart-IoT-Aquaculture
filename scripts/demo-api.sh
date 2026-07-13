@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Drives the full API flow through the gateway. Requires curl + jq.
-# Usage:  ./scripts/demo-api.sh
 set -euo pipefail
 BASE=${BASE:-http://localhost:3000}
 FARM=${FARM:-farm_1}

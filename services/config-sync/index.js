@@ -5,7 +5,7 @@
  * ----------------------------------------------------------
  * FOG side  : subscribes to clean telemetry, durably buffers every reading in
  *             fogdb.telemetry_buffer.
- * FLUSH loop: batches buffered telemetry and publishes it to the CLOUD broker
+ * FLUSH loop batches buffered telem:etry and publishes it to the CLOUD broker
  *             (cloud/{farm_id}/telemetry/batch). If the Cloud broker is
  *             unreachable, rows stay buffered and are retried later — this is
  *             what lets the Fog layer keep working through an internet outage.

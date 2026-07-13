@@ -2,5 +2,4 @@ node_modules/
 npm-debug.log*
 *.log
 .DS_Store
-# Keep .env for the demo; remove this line to ignore local secrets:
-# .env
+.*/

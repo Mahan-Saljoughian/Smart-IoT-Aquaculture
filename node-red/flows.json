@@ -198,15 +198,5 @@
         "x": 470,
         "y": 500,
         "wires": [[]]
-    },
-    {
-        "id": "comment_feed_help",
-        "type": "comment",
-        "z": "tab_sensors",
-        "name": "Feeding demo: with FEED_DEMO_INTERVAL_SEC set, feeding is attempted every N seconds. 'Force COLD water' makes automated-feeding SKIP it (temp gate); 'Back to NORMAL temp' resumes feeding.",
-        "info": "",
-        "x": 560,
-        "y": 400,
-        "wires": []
     }
 ]

@@ -8,8 +8,6 @@ fast, so time-critical control (aerators, feeding) runs **locally in the Fog lay
 even when the internet is down**. Management, analytics, dashboards, alerts, and configuration run in
 the **Cloud layer**.
 
-> Full requirement docs: [docs/Cloud-Computing.md](docs/Cloud-Computing.md) and
-> [docs/microservices-project.md](docs/microservices-project.md).
 
 ## Architecture
 
@@ -78,13 +76,6 @@ when the cloud returns.
 docker compose up -d --build
 ```
 
-First start takes a few minutes (ThingsBoard initializes its DB). Watch progress:
-
-```bash
-docker compose ps
-docker compose logs -f analytics-service   # shows ThingsBoard device provisioning
-```
-
 ### Consoles
 | UI | URL | Login |
 |---|---|---|
@@ -97,10 +88,6 @@ docker compose logs -f analytics-service   # shows ThingsBoard device provisioni
 | Cloud RabbitMQ management | http://localhost:15673 | `iot` / `iot` |
 | InfluxDB | http://localhost:8086 | `admin` / `admin_pass` |
 
-> **Presenting to your professor?** Follow the step-by-step script in [PRESENTATION.md](PRESENTATION.md).
-> The control dashboard shows live pond status + health, lets you change thresholds with sliders, and
-> visualizes dissolved oxygen — it's the screen to demo from.
-
 ### API users (RBAC)
 | Username | Password | Role |
 |---|---|---|
@@ -109,79 +96,19 @@ docker compose logs -f analytics-service   # shows ThingsBoard device provisioni
 | `worker` | `worker123` | worker |
 | `tech` | `tech123` | technician |
 
-## Demo scenarios
-
-Helper scripts drive the full API flow:
-- PowerShell: `./scripts/demo-api.ps1`
-- Bash: `./scripts/demo-api.sh`
-
-### 1. Live monitoring
-Open ThingsBoard → **Entities → Devices** → `P-01/P-02/P-03` → **Latest telemetry**. DO/temp/pH update
-every few seconds (IoT → Fog → Cloud → ThingsBoard).
-
-### 2. Aeration control (Fog)
-In Node-RED (http://localhost:1880) click **"Force LOW DO (all ponds)"**. Then:
-```bash
-docker compose logs -f aeration-control   # -> aerator ON (reason DO_LOW)
-docker compose logs -f alert-service      # -> real email sent to MailHog
-```
-Click **"Back to NORMAL DO"** → aerator turns OFF once DO recovers (hysteresis).
-
-### 2b. Automated feeding (Fog) — the temperature gate
-With `FEED_DEMO_INTERVAL_SEC` set (see `.env`), `automated-feeding` attempts to feed every N seconds
-instead of waiting for a scheduled hour, so the behavior is visible immediately:
-- Normally: dashboard **Feeder** badge shows **FEEDING** every cycle (green).
-- In Node-RED click **"Force COLD water (all ponds)"** — water temperature drops below
-  `feed_temp_min`, and the badge switches to **SKIPPED** (amber) with reason "water too cold":
-  ```bash
-  docker compose logs -f automated-feeding   # -> "feeding skipped (too cold)"
-  ```
-- Click **"Back to NORMAL temp"** → feeding resumes on the next cycle.
-
-### 2c. Notifications & real email
-Any critical alert (e.g. from step 2) triggers `alert-service`, which sends a **real SMTP email** to
-MailHog (http://localhost:8025) — open it and read the actual message.
-
-The dashboard's **Notifications** panel polls `GET /api/notifications` and pops a toast the moment a
-new alert arrives; each entry shows whether the email send succeeded (✓/✗).
-
-### 3. Config propagation (Cloud → Fog)
-```bash
-# login, then raise min_do so aerators trip more easily
-TOKEN=$(curl -s localhost:3000/api/auth/login -H 'content-type: application/json' \
-  -d '{"username":"manager","password":"manager123"}' | jq -r .token)
-curl -s -X PUT localhost:3000/api/config/thresholds/farm_1 \
-  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"min_do":6.0}'
-docker compose logs -f config-sync   # -> "applied config update to fog"
-```
-`aeration-control` picks up the new threshold within ~10s.
-
-### 4. Offline buffering (the core Fog-computing point)
-```bash
-docker compose stop cloud-rabbitmq          # simulate internet outage
-docker compose logs -f config-sync          # telemetry buffers in fogdb, aeration still works
-docker compose start cloud-rabbitmq         # reconnect
-docker compose logs -f config-sync          # -> "flushed telemetry batch to cloud"
-```
-
-### 5. Dashboard reporting
-```bash
-curl -s localhost:3000/api/dashboard/overview -H "authorization: Bearer $TOKEN" | jq
-curl -s "localhost:3000/api/dashboard/ponds/P-01/telemetry?range=6h" -H "authorization: Bearer $TOKEN" | jq
-```
-
-## Reset
+## Commands
 ```bash
 docker compose down -v      # removes containers + volumes (fresh ThingsBoard/DB/broker state)
 ```
 
-## Notes
-- Feeding is scheduled by hour; `FEED_DEMO_INTERVAL_SEC` (set in `.env`) overrides this to feed every
-  N seconds for demos — set it to `0`/remove it to go back to real hourly scheduling.
-- Email is **real** SMTP delivered to MailHog, a local mail-catcher — nothing leaves the machine, and
-  no real credentials are needed. Swap `MAILHOG_HOST`/`MAILHOG_SMTP_PORT` in `.env` for a real SMTP
-  provider (SendGrid, Gmail, etc.) to actually deliver mail.
-- ThingsBoard alarms can additionally be configured via its rule engine on the `do_mg_l` key; the
-  `alert-service` here provides the notification path independent of ThingsBoard.
-- This is a prototype: secrets live in `.env` for convenience — rotate them for any real deployment.
+```bash
+docker compose stop cloud-rabbitmq      # simulate disconnection to the internet
+```
+
+```bash
+docker compose up -d --build      # build again while not going down
+```
+
+```bash
+./scripts/demo-api.sh     # test api
+```

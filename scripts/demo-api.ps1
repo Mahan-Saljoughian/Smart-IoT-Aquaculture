@@ -1,5 +1,4 @@
-# Drives the full API flow through the gateway (PowerShell).
-# Usage:  ./scripts/demo-api.ps1
+
 $ErrorActionPreference = 'Stop'
 $base = 'http://localhost:3000'
 $farm = 'farm_1'

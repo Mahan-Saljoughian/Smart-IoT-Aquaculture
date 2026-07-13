@@ -4,7 +4,7 @@
  * Shared utilities for every aquaculture microservice.
  *  - logger(name)      : tiny structured JSON logger
  *  - sleep(ms)
- *  - connectAmqp(url)  : robust AMQP connection with retry + auto-reconnect
+ *  - connectAmq wp(url)  : robust AMQP connection with retry + auto-reconnect
  *  - topicToRoutingKey / routingKeyToTopic : MQTT <-> AMQP topic mapping
  *  - pgPool(connString): pg Pool with a small connect-retry wrapper
  *  - influxClient(...)  : lazy InfluxDB client (dep only where used)
